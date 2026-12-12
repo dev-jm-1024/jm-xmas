@@ -10,12 +10,12 @@
 ![CSS](https://img.shields.io/badge/CSS-663399?logo=css&logoColor=white)
 ![Web Audio API](https://img.shields.io/badge/Web_Audio-API-1E6FBA)
 ![Zero dependencies](https://img.shields.io/badge/dependencies-0-2EA44F)
-![MIT License](https://img.shields.io/badge/license-MIT-C8323A)
+![MIT License](https://img.shields.io/badge/license-MIT-7DD3FC)
 
-[![English](https://img.shields.io/badge/English-4B5563)](https://unpkg.com/jm-xmas/README.md)
-[![한국어](https://img.shields.io/badge/%ED%95%9C%EA%B5%AD%EC%96%B4-4B5563)](https://unpkg.com/jm-xmas/README.ko.md)
-[![简体中文](https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-C8323A)](https://unpkg.com/jm-xmas/README.zh-CN.md)
-[![日本語](https://img.shields.io/badge/%E6%97%A5%E6%9C%AC%E8%AA%9E-4B5563)](https://unpkg.com/jm-xmas/README.ja.md)
+[![English](https://img.shields.io/badge/English-4B5563)](README.md)
+[![한국어](https://img.shields.io/badge/%ED%95%9C%EA%B5%AD%EC%96%B4-4B5563)](README.ko.md)
+[![简体中文](https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-7DD3FC)](README.zh-CN.md)
+[![日本語](https://img.shields.io/badge/%E6%97%A5%E6%9C%AC%E8%AA%9E-4B5563)](README.ja.md)
 
 在终端里欣赏温馨的圣诞场景。零依赖。
 

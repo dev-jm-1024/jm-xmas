@@ -14,6 +14,10 @@
     "fireplace"
   ],
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dev-jm-1024/jm-xmas.git"
+  },
   "type": "module",
   "bin": {
     "jm-xmas": "cli.mjs",
