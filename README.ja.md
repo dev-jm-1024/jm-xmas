@@ -19,6 +19,8 @@
 
 ターミナルで楽しむ、あたたかいクリスマスの風景です。依存パッケージはありません。
 
+<img src="img/demo/xmas.gif" alt="雪の降る通り" width="800">
+
 </div>
 
 > **インストール画面は偽物です。**
@@ -39,6 +41,11 @@ npx jm-xmas tree    # 暖炉のそばの家族の食事
 npx jm-xmas fire    # iPad 向けの文字の暖炉をブラウザで開く
 npx jm-xmas serve   # 同じ暖炉を http://localhost:3000/ で表示
 ```
+
+<p align="center">
+  <img src="img/demo/tree.gif" alt="暖炉のそばの家族の食事" width="49%">
+  <img src="img/demo/fire.gif" alt="文字の暖炉" width="49%">
+</p>
 
 暖炉のページ（`fireplace.html`）は iPad 向けに作りました。横向きと縦向きの両方に対応し、パソコンのブラウザでも表示できます。`fire` と `serve` は、コマンドを実行したコンピューターでのみ開きます。iPad で見るには、`fireplace.html` を静的ホスティングに置き、そのアドレスを開いてください。
 

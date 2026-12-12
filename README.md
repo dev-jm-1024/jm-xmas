@@ -19,6 +19,8 @@
 
 Cozy Christmas scenes for your terminal. Zero dependencies.
 
+<img src="img/demo/xmas.gif" alt="Snowy street scene" width="800">
+
 </div>
 
 > **The install screen is fake.**
@@ -45,6 +47,11 @@ npx jm-xmas tree    # family dinner by the fireplace
 npx jm-xmas fire    # ASCII fireplace for iPad, opens in your browser
 npx jm-xmas serve   # the same fireplace at http://localhost:3000/
 ```
+
+<p align="center">
+  <img src="img/demo/tree.gif" alt="Family dinner by the fireplace" width="49%">
+  <img src="img/demo/fire.gif" alt="ASCII fireplace" width="49%">
+</p>
 
 The fireplace (`fireplace.html`) is designed for iPad, in both landscape and portrait, and also works in a desktop browser. `fire` and `serve` open it on the computer you run them on. To view it on an iPad, put `fireplace.html` on any static web host and open that address.
 

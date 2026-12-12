@@ -19,6 +19,8 @@
 
 在终端里欣赏温馨的圣诞场景。零依赖。
 
+<img src="img/demo/xmas.gif" alt="飘雪的街道" width="800">
+
 </div>
 
 > **安装画面是假的。**
@@ -39,6 +41,11 @@ npx jm-xmas tree    # 壁炉旁的家庭晚餐
 npx jm-xmas fire    # 在浏览器中打开为 iPad 设计的字符壁炉
 npx jm-xmas serve   # 在 http://localhost:3000/ 显示同一个壁炉
 ```
+
+<p align="center">
+  <img src="img/demo/tree.gif" alt="壁炉旁的家庭晚餐" width="49%">
+  <img src="img/demo/fire.gif" alt="字符壁炉" width="49%">
+</p>
 
 壁炉页面（`fireplace.html`）专为 iPad 设计，横屏和竖屏均可使用，也可以在电脑浏览器中查看。`fire` 和 `serve` 只会在运行命令的电脑上打开。如需在 iPad 上观看，请将 `fireplace.html` 上传到任意静态网站托管服务，然后访问对应的网址。
 

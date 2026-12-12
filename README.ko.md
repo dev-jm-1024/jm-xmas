@@ -19,6 +19,8 @@
 
 터미널에서 보는 아늑한 크리스마스 장면입니다. 의존성이 없습니다.
 
+<img src="img/demo/xmas.gif" alt="눈 내리는 거리" width="800">
+
 </div>
 
 > **설치 화면은 가짜입니다.**
@@ -39,6 +41,11 @@ npx jm-xmas tree    # 벽난로 앞 가족 식사
 npx jm-xmas fire    # 아이패드용 문자 벽난로를 브라우저로 열기
 npx jm-xmas serve   # 같은 벽난로를 http://localhost:3000/ 에 띄우기
 ```
+
+<p align="center">
+  <img src="img/demo/tree.gif" alt="벽난로 앞 가족 식사" width="49%">
+  <img src="img/demo/fire.gif" alt="문자 벽난로" width="49%">
+</p>
 
 벽난로(`fireplace.html`)는 아이패드용으로 만들었습니다. 가로와 세로 화면에 모두 맞고, 컴퓨터 브라우저에서도 볼 수 있습니다. `fire`와 `serve`는 명령을 실행한 컴퓨터에서만 열립니다. 아이패드에서 보려면 `fireplace.html`을 정적 웹 호스팅에 올리고 그 주소로 접속하세요.
 
