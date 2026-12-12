@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>터미널 벽난로</title>
+<meta name="claude:search" content="A full-screen ASCII-art fireplace that burns in a terminal style, made for an iPad on a stand. Text characters form the flames, bricks, stockings, candles and a sleeping cat. Tap the fire to poke it, add logs, and turn on crackling sound. Also: yule log, cozy fire screensaver, CLI fireplace, 벽난로, 모닥불, 불멍.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0807">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;height:100dvh;margin:0;overflow:hidden;overscroll-behavior:none;background:#0b0807;color:#cdb79c}
+body{display:flex;flex-direction:column;font:15px/1.4 Menlo,ui-monospace,"SF Mono",Consolas,monospace;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
+padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+#stage{flex:1;position:relative;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:pointer}
+footer{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:4px 16px 8px;transition:opacity .8s}
+footer.idle:not(:focus-within){opacity:.35}
+#fuel{flex:1 1 200px;white-space:pre;overflow:hidden;color:#e08a3c}
+button{font:inherit;color:inherit;background:none;border:0;min-height:44px;padding:0 8px;cursor:pointer;touch-action:manipulation;white-space:nowrap}
+button::before{content:"[ ";color:#7a6552}button::after{content:" ]";color:#7a6552}
+button:active,button[aria-pressed=true]{color:#ffc46b}
+button:focus-visible{outline:2px solid #ffc46b;outline-offset:-4px}
+/* 휴대폰 세로: 게이지 한 줄, 버튼 한 줄 */
+@media(max-width:520px){
+footer{gap:0 4px;padding:4px 8px}
+#fuel{flex-basis:100%;padding:0 4px}
+button{flex:1 1 auto;padding:0;font-size:14px}
+button::before{content:"["}button::after{content:"]"}
+}
+@media(max-width:360px){button{font-size:13px}}
+/* 휴대폰 가로: 높이가 모자라니 버튼을 옆으로 뺀다 */
+@media(orientation:landscape) and (max-height:500px){
+body{flex-direction:row}
+footer{flex:none;width:164px;flex-direction:column;flex-wrap:nowrap;align-items:flex-start;justify-content:center;gap:4px;padding:4px 8px}
+#fuel{flex:none;padding:0;font-size:11px}
+button{flex:none;padding:0;font-size:14px}
+button::before{content:"["}button::after{content:"]"}
+}
+@media(prefers-reduced-motion:reduce){footer{transition:none}}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c" role="img" aria-label="문자로 그린 벽난로. 불을 누르면 불똥이 튑니다."></canvas></div>
+<footer id="bar">
+  <span id="fuel"></span>
+  <button id="log" type="button">장작 넣기</button>
+  <button id="sound" type="button" aria-pressed="false">소리 켜기</button>
+  <button id="full" type="button" hidden>전체 화면</button>
+</footer>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const canvas = $('c'), ctx = canvas.getContext('2d', { alpha: false });
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const hash = (x, y) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); };
+
+// ── 색: 재질마다 어두운 색에서 밝은 색까지 16단계 ──
+const STEPS = 16;
+const RAMPS = {
+  fire: [[40, 10, 6], [120, 22, 8], [206, 56, 12], [248, 122, 24], [255, 192, 62], [255, 246, 196]],
+  brick: [[24, 12, 10], [92, 38, 26], [204, 98, 58]],
+  wood: [[34, 20, 12], [124, 72, 36], [232, 160, 92]],
+  iron: [[22, 20, 20], [84, 76, 74], [190, 160, 132]],
+  stone: [[26, 22, 20], [104, 88, 76], [214, 174, 132]],
+  pine: [[10, 26, 16], [34, 96, 54], [96, 186, 104]],
+  red: [[48, 10, 12], [186, 36, 40], [255, 92, 80]],
+  green: [[10, 42, 24], [36, 142, 80], [96, 226, 140]],
+  gold: [[58, 40, 12], [204, 146, 50], [255, 222, 120]],
+  blue: [[14, 28, 60], [62, 118, 206], [134, 190, 255]],
+  cream: [[48, 42, 36], [176, 160, 138], [255, 244, 222]],
+  cat: [[36, 28, 24], [156, 112, 72], [246, 196, 138]],
+};
+const COLORS = [], ID = {};
+for (const name in RAMPS) {
+  ID[name] = COLORS.length;
+  const r = RAMPS[name];
+  for (let i = 0; i < STEPS; i++) {
+    const p = (i / (STEPS - 1)) * (r.length - 1), k = Math.min(r.length - 2, Math.floor(p)), t = p - k;
+    COLORS.push('rgb(' + r[k].map((v, n) => Math.round(v + (r[k + 1][n] - v) * t)).join() + ')');
+  }
+}
+
+// ── 글자 격자: 한 번 그린 글자는 atlas 에 두고 다시 쓴다 ──
+let dpr, CW, CH, cols, rows, L, atlas, actx, slots, screen;
+const SLOT_COLS = 64, SLOT_ROWS = 44;
+function glyph(key) {
+  const ch = String.fromCodePoint(Math.floor(key / 1024)), color = key % 1024;
+  let s = slots.get(key);
+  if (s === undefined) {
+    if (slots.size >= SLOT_COLS * SLOT_ROWS) { slots.clear(); actx.clearRect(0, 0, atlas.width, atlas.height); }
+    s = slots.size;
+    slots.set(key, s);
+    const x = (s % SLOT_COLS) * CW, y = Math.floor(s / SLOT_COLS) * CH;
+    actx.fillStyle = COLORS[color];
+    if (ch === '█') actx.fillRect(x, y, CW, CH);
+    else {
+      actx.save();
+      actx.beginPath(); actx.rect(x, y, CW, CH); actx.clip();
+      actx.fillText(ch, x + CW / 2, y + CH / 2);
+      actx.restore();
+    }
+  }
+  return s;
+}
+function put(x, y, ch, ramp, level) {
+  if (ch === ' ' || x < 0 || y < 0 || x >= cols || y >= rows) return;
+  screen[y * cols + x] = ch.codePointAt(0) * 1024 + ID[ramp] + clamp(Math.round(level * (STEPS - 1)), 0, STEPS - 1);
+}
+// 한 칸에는 마지막에 쓴 글자만 남는다. 다 쓴 뒤 한 번에 그린다.
+function flush() {
+  for (let i = 0; i < screen.length; i++) {
+    if (!screen[i]) continue;
+    const s = glyph(screen[i]);
+    ctx.drawImage(atlas, (s % SLOT_COLS) * CW, Math.floor(s / SLOT_COLS) * CH, CW, CH, (i % cols) * CW, Math.floor(i / cols) * CH, CW, CH);
+  }
+  screen.fill(0);
+}
+const text = (x, y, s, ramp, level) => { let k = 0; for (const ch of s) put(x + k++, y, ch, ramp, level); };
+
+// ── 장면 ──
+const LOGO = [
+  ['██╗  ██╗', '╚██╗██╔╝', ' ╚███╔╝ ', ' ██╔██╗ ', '██╔╝ ██╗', '╚═╝  ╚═╝'],
+  ['      ', '      ', '█████╗', '╚════╝', '      ', '      '],
+  ['███╗   ███╗', '████╗ ████║', '██╔████╔██║', '██║╚██╔╝██║', '██║ ╚═╝ ██║', '╚═╝     ╚═╝'],
+  [' █████╗ ', '██╔══██╗', '███████║', '██╔══██║', '██║  ██║', '╚═╝  ╚═╝'],
+  ['███████╗', '██╔════╝', '███████╗', '╚════██║', '███████║', '╚══════╝'],
+];
+const LOGO_RAMP = ['red', 'gold', 'green', 'red', 'green'], LOGO_W = 45;
+const STOCKING = ['[=====]', ' |###| ', ' |###|_', ' \\_____)'];
+const BULBS = ['red', 'gold', 'blue', 'green'];
+let cells, heat, shown;
+
+function layout() {
+  const box = $('stage').getBoundingClientRect();
+  dpr = Math.min(3, window.devicePixelRatio || 1);
+  const phone = box.width < 600 && box.height > box.width; // 휴대폰 세로: 글자를 키우고 불을 높인다
+  const per = box.width > box.height ? 100 : phone ? 56 : 84;
+  const cw = clamp(Math.min(box.width / per, box.height / 44 / 1.9), 5.5, 15);
+  CW = Math.max(5, Math.round(cw * dpr));
+  CH = Math.round(CW * 1.9);
+  canvas.width = Math.round(box.width * dpr);
+  canvas.height = Math.round(box.height * dpr);
+  cols = Math.floor(canvas.width / CW);
+  rows = Math.floor(canvas.height / CH);
+  screen = new Int32Array(cols * rows);
+  atlas = document.createElement('canvas');
+  atlas.width = SLOT_COLS * CW; atlas.height = SLOT_ROWS * CH;
+  actx = atlas.getContext('2d');
+  actx.font = CW / 0.602 + 'px Menlo, "SF Mono", ui-monospace, Consolas, monospace';
+  actx.textAlign = 'center'; actx.textBaseline = 'middle';
+  slots = new Map();
+
+  const hw = 2 * Math.floor(Math.min(cols - 10, 104) / 2);
+  const hx = Math.floor((cols - hw) / 2);
+  const pillar = clamp(Math.round(hw * 0.13), 5, 13);
+  const ow = hw - pillar * 2;
+  const free = rows - 14; // 위 글자줄, 초, 선반, 벽돌, 바닥을 뺀 높이
+  const logo = free - 7 >= 12 && cols >= LOGO_W + 4;
+  const oh = clamp(logo ? free - 7 : free - 1, 6, Math.round(ow * (phone ? 0.8 : 0.42)));
+  const floor = rows - 3, oy = floor - oh, mantel = oy - 7;
+  L = { hw, hx, pillar, ow, ox: hx + pillar, oh, oy, floor, mantel, logo, logoY: Math.max(1, Math.floor((mantel - 4 - 6) / 2) + 1) };
+  heat = new Float32Array(ow * oh);
+  shown = new Float32Array(ow * oh);
+  buildStatic();
+  for (let i = 0; i < oh * 2; i++) stepFire(0);
+}
+
+function buildStatic() {
+  const { hw, hx, ow, ox, oh, oy, floor, mantel } = L;
+  const grid = new Map();
+  const set = (x, y, ch, ramp, lum) => { if (x >= 0 && x < cols && y >= 0 && y < rows) grid.set(y * cols + x, { x, y, ch, ramp, lum }); };
+  const line = (x, y, s, ramp, lum) => { let k = 0; for (const ch of s) set(x + k++, y, ch, ramp, lum); };
+  for (let y = mantel + 2; y < floor; y++)
+    for (let x = hx; x < hx + hw; x++) {
+      const shift = (x - hx + (y % 2) * 4) % 8;
+      set(x, y, shift === 0 ? '|' : '_', 'brick', 0.22 + 0.14 * hash(Math.floor((x - hx + (y % 2) * 4) / 8), y));
+    }
+  for (let y = oy; y < floor; y++) for (let x = ox; x < ox + ow; x++) grid.delete(y * cols + x);
+  line(ox - 1, oy - 1, '╔' + '═'.repeat(ow) + '╗', 'iron', 0.45);
+  for (let y = oy; y < floor; y++) { set(ox - 1, y, '║', 'iron', 0.45); set(ox + ow, y, '║', 'iron', 0.45); }
+  line(hx - 2, mantel, '╔' + '═'.repeat(hw + 2) + '╗', 'wood', 0.6);
+  line(hx - 2, mantel + 1, '╚' + '═'.repeat(hw + 2) + '╝', 'wood', 0.5);
+  for (let x = hx - 1; x <= hx + hw; x++) set(x, mantel - 1, '%&*%'[Math.floor(hash(x, 3) * 4)], 'pine', 0.35 + 0.3 * hash(x, 4));
+  const n = hw >= 90 ? 5 : hw >= 60 ? 4 : 3;
+  for (let i = 0; i < n; i++) {
+    const x = Math.round(hx + 4 + (i * (hw - 16)) / (n - 1));
+    STOCKING.forEach((s, r) => line(x, mantel + 2 + r, s, r ? BULBS[(i * 3) % 4] : 'cream', 0.6));
+  }
+  for (const x of [hx + 2, hx + hw - 5]) for (let r = 2; r < 4; r++) line(x, mantel - r, '|:|', 'cream', 0.6);
+  line(hx - 4, floor, '='.repeat(hw + 8), 'stone', 0.4);
+  line(hx - 5, floor + 1, '/' + '_'.repeat(hw + 8) + '\\', 'stone', 0.3);
+
+  // 불에서 가까울수록 밝다
+  const cx = ox + ow / 2, cy = floor - oh * 0.3;
+  cells = [...grid.values()].filter((c) => c.ch !== ' ');
+  for (const c of cells) c.glow = Math.exp(-((Math.hypot((c.x - cx) / 2, c.y - cy) / (ow * 0.36)) ** 2)) * 0.62;
+}
+
+// ── 불 ──
+let fuel = 0.75, burst = 0, wind = 0, time = 0, sparks = [], falling = null;
+const FIRE_CHARS = ' .,:;~+=xX$&#@@';
+function stepFire(t) {
+  const { ow, oh } = L;
+  const power = (0.62 + 0.38 * fuel + burst) * 0.95;
+  const loss = 1 / (oh * power);
+  for (let x = 0; x < ow; x++) {
+    const d = (x - (ow - 1) / 2) / (ow / 2);
+    const tongue = 0.8 + 0.2 * Math.sin(x * 0.42 + t * 1.7) * Math.sin(x * 0.17 - t * 2.3);
+    heat[(oh - 1) * ow + x] = Math.max(0, 1 - Math.abs(d / 0.86) ** 3) * tongue * rand(0.8, 1.2);
+  }
+  for (let y = 0; y < oh - 1; y++)
+    for (let x = 0; x < ow; x++) {
+      const d = Math.abs(x - (ow - 1) / 2) / (ow / 2);
+      const from = clamp(x + Math.floor(rand(-1, 2) - wind * rand(0, 1.6)), 0, ow - 1);
+      heat[y * ow + x] = Math.max(0, heat[(y + 1) * ow + from] - rand(0, 2) * loss * (0.7 + d * d * 1.5));
+    }
+  for (let y = 0; y < oh; y++)
+    for (let x = 0; x < ow; x++) {
+      const i = y * ow + x;
+      const near = (heat[i] * 2 + (x ? heat[i - 1] : 0) + (x < ow - 1 ? heat[i + 1] : 0)) / 4;
+      shown[i] += (near - shown[i]) * 0.65;
+    }
+}
+function spark(x, y, n, force) {
+  for (let i = 0; i < n && sparks.length < 90; i++) sparks.push({ x, y, vx: rand(-9, 9) * force, vy: rand(-16, -7) * force, life: rand(0.5, 1.5) });
+}
+function poke(x, y) {
+  const { ow, oh, ox, oy } = L;
+  const cx = clamp(Math.round(x - ox), 1, ow - 2), cy = clamp(Math.round(y - oy), 1, oh - 2);
+  for (let dy = -3; dy <= 3; dy++)
+    for (let dx = -6; dx <= 6; dx++) {
+      const px = cx + dx, py = cy + dy;
+      if (px >= 0 && px < ow && py >= 0 && py < oh && Math.hypot(dx / 2, dy) < 3) heat[py * ow + px] = Math.max(heat[py * ow + px], rand(0.7, 1));
+    }
+  burst = Math.min(0.35, burst + 0.08);
+  spark(ox + cx, oy + cy, calm.matches ? 0 : 9, 1);
+  crackle(0.5);
+}
+function addLog() {
+  if (falling || boot.on) return;
+  falling = { y: 0 };
+}
+
+function step(dt) {
+  time += dt;
+  fuel = Math.max(0, fuel - dt / 360); // 6분쯤 지나면 잔잔해지고, 꺼지지는 않는다
+  burst *= Math.exp(-dt * 0.9);
+  wind *= Math.exp(-dt * 1.5);
+  if (falling) {
+    falling.y += dt * 26;
+    if (falling.y >= L.oh - 4) {
+      falling = null;
+      fuel = Math.min(1, fuel + 0.35);
+      burst = 0.3;
+      spark(L.ox + L.ow / 2, L.floor - 4, calm.matches ? 0 : 26, 1.2);
+      crackle(1);
+    }
+  }
+  if (!calm.matches && Math.random() < dt * 2.2) spark(L.ox + rand(L.ow * 0.25, L.ow * 0.75), L.floor - 4, 1, 0.9);
+  for (const s of sparks) {
+    s.x += (s.vx + wind * 12) * dt; s.y += s.vy * dt;
+    s.vx += rand(-30, 30) * dt; s.vy *= Math.exp(-dt * 0.7); s.life -= dt;
+  }
+  sparks = sparks.filter((s) => s.life > 0 && s.y > L.oy && s.x >= L.ox && s.x < L.ox + L.ow && s.y < L.floor);
+}
+
+function drawLog(cx, y, w, seed) {
+  const x0 = Math.round(cx - w / 2);
+  text(x0, y, '(@', 'wood', 0.75);
+  for (let i = 2; i < w - 2; i++) {
+    const hot = Math.sin(time * 1.4 + i * 0.9 + seed * 5) * Math.sin(time * 0.6 - i * 0.37 + seed);
+    const ch = '=~=-=#'[Math.floor(hash(i, seed) * 6)];
+    if (hot > 0.25) put(x0 + i, y, ch, 'fire', 0.35 + hot * 0.35);
+    else put(x0 + i, y, ch, 'wood', 0.45 + 0.3 * hash(i, seed + 3));
+  }
+  text(x0 + w - 2, y, '@)', 'wood', 0.75);
+}
+
+function draw() {
+  const { hw, hx, ow, ox, oh, oy, floor, mantel } = L;
+  ctx.fillStyle = '#0b0807';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const tick = calm.matches ? 0 : time;
+  const flick = 0.86 + 0.14 * Math.sin(tick * 5.1) * Math.sin(tick * 3.3 + 1) + burst * 0.5 + fuel * 0.12;
+
+  // 불 뒤로 번지는 빛
+  const gx = (ox + ow / 2) * CW, gy = (floor - oh * 0.25) * CH, gr = ow * CW * 0.85;
+  const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, gr);
+  g.addColorStop(0, 'rgba(255,112,28,' + clamp(0.3 * flick, 0, 0.45) + ')');
+  g.addColorStop(0.45, 'rgba(190,60,16,' + 0.12 * flick + ')');
+  g.addColorStop(1, 'rgba(120,30,10,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  for (const c of cells) put(c.x, c.y, c.ch, c.ramp, c.lum + c.glow * flick);
+
+  // 위쪽 글자
+  text(1, 0, '$', 'green', 0.9);
+  text(3, 0, './fireplace --cozy', 'cream', 0.6);
+  const now = new Date(), clock = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+  const right = dday(now) + '  ' + clock;
+  text(cols - right.length - 1, 0, right, 'gold', 0.6);
+  if (L.logo) {
+    let x = Math.floor((cols - LOGO_W) / 2);
+    LOGO.forEach((gl, i) => {
+      gl.forEach((row, r) => { let k = 0; for (const ch of row) { put(x + k, L.logoY + r, ch, LOGO_RAMP[i], ch === '█' ? 0.42 + 0.14 * flick : 0.2); k++; } });
+      x += gl[0].length + 1;
+    });
+  }
+  // 선반 전구와 촛불
+  for (let i = 0, x = hx + 1; x < hx + hw; x += 5, i++) put(x, mantel - 1, 'o', BULBS[i % 4], (Math.floor(tick * 1.2) + i) % 3 ? 1 : 0.25);
+  for (const x of [hx + 3, hx + hw - 4]) put(x, mantel - 4, Math.sin(tick * 6 + x) > 0 ? '(' : ')', 'fire', 0.88);
+
+  // 불꽃
+  for (let y = 0; y < oh; y++)
+    for (let x = 0; x < ow; x++) {
+      const v = shown[y * ow + x];
+      if (v > 0.07) put(ox + x, oy + y, FIRE_CHARS[Math.min(14, Math.floor(v * 15))], 'fire', v * 1.05);
+    }
+  // 장작과 받침
+  const mid = ox + ow / 2, w = Math.round(ow * 0.66);
+  if (fuel > 0.55) drawLog(mid + 2, floor - 4, Math.round(w * 0.5), 3);
+  drawLog(mid - 1, floor - 3, Math.round(w * 0.78), 2);
+  drawLog(mid, floor - 2, w, 1);
+  for (let x = 2; x < ow - 2; x++) put(ox + x, floor - 1, x % 6 === 2 ? '╨' : '═', 'iron', 0.35 + 0.35 * flick);
+  if (falling) drawLog(mid, oy + Math.floor(falling.y), Math.round(w * 0.5), 4);
+  // 장작 앞으로 넘어오는 불꽃
+  for (let x = 2; x < ow - 2; x++) {
+    const v = shown[(oh - 4) * ow + x];
+    if (v > 0.6 && Math.sin(x * 0.8 + tick * 3) > 0.35) { put(ox + x, floor - 2, '^', 'fire', v * 0.85); put(ox + x, floor - 3, 'x', 'fire', v); }
+  }
+  for (const s of sparks) put(Math.floor(s.x), Math.floor(s.y), s.life > 0.8 ? '*' : s.life > 0.35 ? '+' : '.', 'fire', clamp(0.45 + s.life * 0.5, 0, 1));
+
+  // 자는 고양이
+  const catX = hx + hw - 9, up = Math.sin(tick * 1.5) > 0;
+  for (let y = floor - 2; y <= floor; y++) screen.fill(0, y * cols + catX - 1, y * cols + catX + 8);
+  text(catX, floor - 2, ' /\\_/\\ ', 'cat', 0.75);
+  text(catX, floor - 1, up ? '( -.- )' : '( -w- )', 'cat', 0.75);
+  text(catX, floor, '(") (")~', 'cat', 0.65);
+  const z = Math.floor(tick * 0.9) % 4;
+  for (let i = 0; i < z; i++) put(catX + 7 + i, floor - 3 - i, i === 2 ? 'Z' : 'z', 'cream', 0.7);
+  flush();
+}
+
+function dday(now) {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let xmas = new Date(now.getFullYear(), 11, 25);
+  if (today > xmas) xmas = new Date(now.getFullYear() + 1, 11, 25);
+  const d = Math.round((xmas - today) / 864e5);
+  return d ? 'D-' + d : 'D-DAY';
+}
+
+// ── 시작 화면: 설치하는 시늉. 실제로 내려받는 것은 없다 ──
+const PACKAGES = ['bricks', 'dry-firewood', 'warm-flames', 'sleepy-cat'];
+const boot = { on: !calm.matches, t: 0 };
+function drawBoot() {
+  ctx.fillStyle = '#0b0807';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  let y = 1;
+  const t = boot.t;
+  const say = (at, s, ramp = 'cream', level = 0.65) => { if (t > at) text(2, y, s, ramp, level); y++; };
+  say(0, '$ sudo install fireplace'.slice(0, Math.floor(t * 40)), 'green', 0.85);
+  say(0.8, 'Reading package lists... Done');
+  say(1, 'Connecting to santa-db://northpole:1225... Done');
+  PACKAGES.forEach((name, i) => {
+    const p = clamp((t - 1.2 - i * 0.4) / 0.38, 0, 1);
+    if (p > 0) {
+      text(2, y, 'Get:' + (i + 1) + ' ' + name.padEnd(13) + '[', 'cream', 0.65);
+      for (let k = 0; k < 20; k++) put(22 + k, y, k < p * 20 ? '#' : '.', k < p * 20 ? (i % 2 ? 'green' : 'red') : 'iron', 0.6);
+      text(42, y, '] ' + String(Math.round(p * 100)).padStart(3) + '%', 'cream', 0.65);
+    }
+    y++;
+  });
+  say(3, 'Successfully installed fireplace-12.25', 'green', 0.85);
+  say(3.4, '$ ./fireplace --cozy', 'gold', 0.8);
+  flush();
+  if (t > 4.1) boot.on = false;
+}
+
+// ── 소리: 낮은 불소리 + 타닥타닥. 파일 없이 직접 만든다 ──
+let audio = null, soundOn = false;
+function initAudio() {
+  const A = window.AudioContext || window.webkitAudioContext;
+  if (!A) return false;
+  const ac = new A(), master = ac.createGain();
+  master.gain.value = 0; master.connect(ac.destination);
+  const buf = ac.createBuffer(1, ac.sampleRate * 4, ac.sampleRate), d = buf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < d.length; i++) { last = (last + 0.02 * rand(-1, 1)) / 1.02; d[i] = last * 3.2; }
+  const fade = Math.floor(ac.sampleRate * 0.2); // 이음매가 튀지 않게 끝을 처음과 섞는다
+  for (let i = 0; i < fade; i++) { const k = i / fade, j = d.length - fade + i; d[j] = d[j] * (1 - k) + d[0] * k; }
+  const src = ac.createBufferSource(), low = ac.createBiquadFilter(), vol = ac.createGain();
+  src.buffer = buf; src.loop = true; low.type = 'lowpass'; low.frequency.value = 420; vol.gain.value = 0.55;
+  src.connect(low).connect(vol).connect(master); src.start();
+  const pop = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.05), ac.sampleRate), p = pop.getChannelData(0);
+  for (let i = 0; i < p.length; i++) p[i] = rand(-1, 1) * (1 - i / p.length) ** 6;
+  audio = { ac, master, pop };
+  return true;
+}
+function crackle(force) {
+  if (!soundOn || !audio || audio.ac.state !== 'running') return;
+  const { ac, master, pop } = audio;
+  const n = Math.ceil(force * rand(1, 6));
+  for (let i = 0; i < n; i++) {
+    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), v = ac.createGain();
+    s.buffer = pop; s.playbackRate.value = rand(0.6, 1.8);
+    f.type = 'bandpass'; f.frequency.value = rand(900, 4200); f.Q.value = 1.2;
+    v.gain.value = rand(0.15, 0.6);
+    s.connect(f).connect(v).connect(master);
+    s.start(ac.currentTime + i * rand(0.02, 0.09));
+  }
+}
+async function toggleSound() {
+  if (!audio && !initAudio()) return;
+  soundOn = !soundOn;
+  try { if (soundOn) await audio.ac.resume(); } catch { soundOn = false; }
+  audio.master.gain.setTargetAtTime(soundOn ? 0.8 : 0, audio.ac.currentTime, 0.25);
+  $('sound').textContent = soundOn ? '소리 끄기' : '소리 켜기';
+  $('sound').setAttribute('aria-pressed', soundOn);
+}
+
+// ── 화면 꺼짐 방지: 지원하는 곳에서만 ──
+let lock = null;
+async function keepAwake() {
+  if (lock || document.hidden || !navigator.wakeLock) return;
+  try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => (lock = null)); } catch { lock = null; }
+}
+
+// ── 입력 ──
+let idleTimer = 0, lastX = null;
+function wake() {
+  $('bar').classList.remove('idle');
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => $('bar').classList.add('idle'), 6000);
+}
+const cellAt = (e) => { const r = canvas.getBoundingClientRect(); return [((e.clientX - r.left) * dpr) / CW, ((e.clientY - r.top) * dpr) / CH]; };
+const inFire = (x, y) => x >= L.ox && x < L.ox + L.ow && y >= L.oy && y < L.floor;
+canvas.addEventListener('pointerdown', (e) => {
+  if (boot.on) { boot.on = false; return; }
+  const [x, y] = cellAt(e);
+  lastX = x;
+  if (inFire(x, y)) poke(x, y);
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (lastX === null) return;
+  const [x] = cellAt(e);
+  wind = clamp(wind + (x - lastX) * 0.05, -1, 1); // 옆으로 쓸면 바람이 분다
+  lastX = x;
+});
+for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, () => (lastX = null));
+window.addEventListener('pointerdown', () => { wake(); keepAwake(); });
+$('log').addEventListener('click', addLog);
+$('sound').addEventListener('click', toggleSound);
+const root = document.documentElement, enter = root.requestFullscreen || root.webkitRequestFullscreen;
+const fullNow = () => document.fullscreenElement || document.webkitFullscreenElement;
+if (enter && (document.fullscreenEnabled || document.webkitFullscreenEnabled)) $('full').hidden = false;
+$('full').addEventListener('click', async () => {
+  try { await (fullNow() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : enter.call(root)); } catch { $('full').hidden = true; }
+});
+for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => ($('full').textContent = fullNow() ? '전체 화면 끝내기' : '전체 화면'));
+document.addEventListener('visibilitychange', () => {
+  if (audio) document.hidden ? audio.ac.suspend() : soundOn && audio.ac.resume();
+  keepAwake();
+});
+
+// ── 반복 ──
+let last = performance.now(), clockFire = 0, clockDraw = 0, popAt = 1, shownFuel = '';
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  clockDraw += dt;
+  if (clockDraw < 1 / 24) return;
+  const d = clockDraw;
+  clockDraw = 0;
+  if (boot.on) { boot.t += d; drawBoot(); return; }
+  step(d);
+  clockFire += d;
+  const every = calm.matches ? 0.35 : 0.055;
+  if (clockFire >= every) { clockFire = Math.min(clockFire - every, every); stepFire(time); }
+  if (time > popAt) { popAt = time + rand(0.15, 1.6); crackle(0.5); }
+  draw();
+  const pct = Math.round(40 + fuel * 60), n = Math.round(pct / 10);
+  const s = 'fire [' + '#'.repeat(n) + '.'.repeat(10 - n) + '] ' + pct + '%';
+  if (s !== shownFuel) $('fuel').textContent = shownFuel = s;
+}
+const ro = new ResizeObserver(() => { sparks = []; falling = null; layout(); });
+ro.observe($('stage'));
+layout();
+wake();
+keepAwake();
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
