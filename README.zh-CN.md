@@ -68,6 +68,7 @@ npm uninstall -g jm-xmas
 - `q` 或 `Ctrl+C`：退出并恢复终端画面
 - 其他任意键：跳过当前的开场画面
 - `--no-intro`：直接进入场景
+- `--safe`：画面显示错乱时，只用色块绘制（分辨率会降低）
 - `--port 4000`：更改 `serve` 的端口。该服务器只能从本机访问。
 
 ## 环境要求
@@ -75,6 +76,7 @@ npm uninstall -g jm-xmas
 - Node.js 18 或更高版本
 - 终端大小：街道至少 60x20，家庭晚餐至少 78x22
 - 推荐使用支持真彩色的终端；不支持时会以 256 色显示
+- Windows：推荐使用 [Windows Terminal](https://aka.ms/terminal)。旧版 cmd/PowerShell 窗口（尤其是中文、日文、韩文 Windows）会把方块字符画成两格宽，此时会自动切换为 `--safe` 方式
 
 ## 许可证
 

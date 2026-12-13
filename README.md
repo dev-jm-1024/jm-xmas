@@ -74,6 +74,7 @@ npm uninstall -g jm-xmas
 - `q` or `Ctrl+C`: quit and restore your terminal
 - any other key: skip the current intro screen
 - `--no-intro`: go straight to the scene
+- `--safe`: draw with plain colored blocks if the picture looks broken (lower resolution)
 - `--port 4000`: change the port for `serve`, which listens on your own computer only
 
 ## Requirements
@@ -81,6 +82,7 @@ npm uninstall -g jm-xmas
 - Node.js 18 or later
 - Terminal size: at least 60x20 for the street, 78x22 for the dinner
 - A truecolor terminal looks best; others fall back to 256 colors
+- Windows: [Windows Terminal](https://aka.ms/terminal) is recommended. The classic cmd/PowerShell window, especially on Korean, Chinese or Japanese Windows, draws block characters two cells wide, so the scenes switch to `--safe` automatically there
 
 ## License
 

@@ -13,6 +13,7 @@ const HELP = `jm-xmas - Christmas scenes for your terminal
   jm-xmas serve        ASCII fireplace at http://localhost:3000/
 
   --no-intro           skip the pretend install and the logo
+  --safe               plain color blocks, for consoles that draw blocks too wide
   --port <number>      port for serve (default 3000)
   q or Ctrl+C          quit, any other key skips the intro
 `;

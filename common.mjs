@@ -145,7 +145,23 @@ export class PixelScene {
 }
 
 // ───────────────────────── 출력 ─────────────────────────
-const TRUECOLOR = /truecolor|24bit/i.test(process.env.COLORTERM ?? '');
+// 윈도우 터미널은 COLORTERM 을 안 주는 경우가 많아서 Node 가 판단한 색 깊이도 같이 본다
+const TRUECOLOR =
+  /truecolor|24bit/i.test(process.env.COLORTERM ?? '') ||
+  Boolean(process.env.WT_SESSION) ||
+  (process.stdout.isTTY && process.stdout.getColorDepth?.() >= 24);
+
+// 안전 모드: ▀ █ ╗ 같은 글자를 두 칸으로 그리는 콘솔(한국어 윈도우의 cmd 등)을 위해
+// 모든 칸을 배경색만 칠한 공백으로 내보낸다. 세로 해상도는 절반이 되지만 줄이 밀리지 않는다.
+let SAFE = process.argv.includes('--safe') || process.env.JM_XMAS_SAFE === '1';
+const avg = (a, b) => (((((a >> 16) + (b >> 16)) >> 1) << 16) | (((((a >> 8) & 255) + ((b >> 8) & 255)) >> 1) << 8) | (((a & 255) + (b & 255)) >> 1));
+const safeCell = (c) => {
+  const ch = c[0];
+  if (ch.charCodeAt(0) < 128) return c;
+  if (ch === '▀') return [' ', 0, avg(c[1], c[2])];
+  if (ch === '█') return [' ', 0, c[1]];
+  return [' ', 0, c[2]]; // 로고 그림자 같은 선 글자는 뺀다
+};
 const sgr = (kind, c) => {
   const r = c >> 16, g = (c >> 8) & 255, b = c & 255;
   if (TRUECOLOR) return kind + ';2;' + r + ';' + g + ';' + b;
@@ -158,8 +174,8 @@ function encode(cells, prev, W) {
   let out = '';
   let fg = -1, bg = -1, at = -1;
   for (let i = 0; i < cells.length; i++) {
-    const c = cells[i];
-    const p = prev?.[i];
+    const c = SAFE ? safeCell(cells[i]) : cells[i];
+    const p = prev?.[i] && (SAFE ? safeCell(prev[i]) : prev[i]);
     if (p && p[0] === c[0] && p[1] === c[1] && p[2] === c[2]) continue;
     if (at !== i || i % W === 0) out += '\x1b[' + (Math.floor(i / W) + 1) + ';' + ((i % W) + 1) + 'H';
     const codes = [];
@@ -308,6 +324,29 @@ function snapshot(Scene, frames, cols, rows) {
   process.stdout.write('\x1b[2J' + encode(scene.render(), null, cols) + '\x1b[' + rows + ';1H\n');
 }
 
+// ▀ 한 글자를 찍고 커서 위치를 물어봐서 몇 칸을 차지하는지 잰다.
+// 답이 없으면: 윈도우의 옛 콘솔이면 2(안전 모드), 그 밖에는 1 로 본다.
+function probeWidth(out, stdin) {
+  return new Promise((resolve) => {
+    let buf = '';
+    const done = (w) => {
+      clearTimeout(timer);
+      stdin.off('data', onData);
+      out.write('\x1b[2J\x1b[H');
+      resolve(w);
+    };
+    const onData = (d) => {
+      buf += d.toString();
+      const m = buf.match(/\x1b\[(\d+);(\d+)R/);
+      if (m) done(Number(m[2]) - 1);
+    };
+    const legacy = process.platform === 'win32' && !process.env.WT_SESSION && !process.env.TERM_PROGRAM;
+    const timer = setTimeout(() => done(legacy ? 2 : 1), 400);
+    stdin.on('data', onData);
+    out.write('\x1b[H\x1b[2K▀\x1b[6n');
+  });
+}
+
 async function run({ Scene, minW, minH, intro, install, logo }) {
   const out = process.stdout;
   const stdin = process.stdin;
@@ -324,9 +363,13 @@ async function run({ Scene, minW, minH, intro, install, logo }) {
     if (stdin.isTTY) stdin.setRawMode(false);
     out.write('\x1b[0m\x1b[?7h\x1b[?25h\x1b[?1049l');
   };
+  // 윈도우에서는 터미널 쓰기가 비동기라 바로 exit 하면 화면 복구 코드가 안 나갈 수 있다
   const quit = (code = 0) => {
-    restore();
-    process.exit(code);
+    if (restored) process.exit(code);
+    restored = true;
+    if (stdin.isTTY) stdin.setRawMode(false);
+    out.write('\x1b[0m\x1b[?7h\x1b[?25h\x1b[?1049l', () => process.exit(code));
+    setTimeout(() => process.exit(code), 500).unref();
   };
   process.on('exit', restore);
   for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => quit());
@@ -349,6 +392,7 @@ async function run({ Scene, minW, minH, intro, install, logo }) {
   out.write('\x1b[?1049h\x1b[?25l\x1b[?7l');
   if (stdin.isTTY) {
     stdin.setRawMode(true);
+    if (!SAFE) SAFE = (await probeWidth(out, stdin)) !== 1;
     stdin.on('data', (d) => {
       const k = d.toString();
       if (k === 'q' || k === 'Q' || k === 'ㅂ' || k === '\x03') quit();
