@@ -42,6 +42,15 @@ npx jm-xmas fire    # 아이패드용 문자 벽난로를 브라우저로 열기
 npx jm-xmas serve   # 같은 벽난로를 http://localhost:3000/ 에 띄우기
 ```
 
+옵션은 장면 이름 뒤에 붙입니다.
+
+```bash
+npx jm-xmas tree --no-intro    # 설치 화면 없이 바로 가족 식사
+npx jm-xmas --safe             # 그림이 깨질 때 색 블록으로 그리기
+npx jm-xmas serve --port 4000  # 다른 포트로 띄우기
+npx jm-xmas@latest             # 예전 버전이 계속 실행될 때 최신 버전으로 실행
+```
+
 <p align="center">
   <img src="img/demo/tree.gif" alt="벽난로 앞 가족 식사" width="49%">
   <img src="img/demo/fire.gif" alt="문자 벽난로" width="49%">
@@ -53,8 +62,9 @@ npx jm-xmas serve   # 같은 벽난로를 http://localhost:3000/ 에 띄우기
 
 ```bash
 npm install -g jm-xmas
-xmas
-xmas-tree
+xmas               # 눈 내리는 거리 (jm-xmas 와 같음)
+xmas-tree          # 가족 식사 (jm-xmas tree 와 같음)
+jm-xmas fire       # 벽난로처럼 다른 명령은 jm-xmas 로 실행
 ```
 
 삭제할 때는 다음 명령을 실행합니다.

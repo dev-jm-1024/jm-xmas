@@ -42,6 +42,15 @@ npx jm-xmas fire    # iPad 向けの文字の暖炉をブラウザで開く
 npx jm-xmas serve   # 同じ暖炉を http://localhost:3000/ で表示
 ```
 
+オプションはシーン名の後ろに付けます。
+
+```bash
+npx jm-xmas tree --no-intro    # インストール画面なしで家族の食事を表示
+npx jm-xmas --safe             # 表示が崩れるときに色ブロックで描画
+npx jm-xmas serve --port 4000  # 別のポートで表示
+npx jm-xmas@latest             # 古いバージョンが起動し続けるときに最新版で実行
+```
+
 <p align="center">
   <img src="img/demo/tree.gif" alt="暖炉のそばの家族の食事" width="49%">
   <img src="img/demo/fire.gif" alt="文字の暖炉" width="49%">
@@ -53,8 +62,9 @@ npx jm-xmas serve   # 同じ暖炉を http://localhost:3000/ で表示
 
 ```bash
 npm install -g jm-xmas
-xmas
-xmas-tree
+xmas               # 雪の降る通り（jm-xmas と同じ）
+xmas-tree          # 家族の食事（jm-xmas tree と同じ）
+jm-xmas fire       # 暖炉など、ほかのコマンドは jm-xmas で実行
 ```
 
 アンインストールするには、次のコマンドを実行します。

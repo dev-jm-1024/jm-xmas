@@ -42,6 +42,15 @@ npx jm-xmas fire    # 在浏览器中打开为 iPad 设计的字符壁炉
 npx jm-xmas serve   # 在 http://localhost:3000/ 显示同一个壁炉
 ```
 
+选项写在场景名称之后：
+
+```bash
+npx jm-xmas tree --no-intro    # 跳过安装画面，直接看家庭晚餐
+npx jm-xmas --safe             # 画面错乱时只用色块绘制
+npx jm-xmas serve --port 4000  # 使用其他端口
+npx jm-xmas@latest             # 一直运行旧版本时，改用最新版本
+```
+
 <p align="center">
   <img src="img/demo/tree.gif" alt="壁炉旁的家庭晚餐" width="49%">
   <img src="img/demo/fire.gif" alt="字符壁炉" width="49%">
@@ -53,8 +62,9 @@ npx jm-xmas serve   # 在 http://localhost:3000/ 显示同一个壁炉
 
 ```bash
 npm install -g jm-xmas
-xmas
-xmas-tree
+xmas               # 飘雪的街道（同 jm-xmas）
+xmas-tree          # 家庭晚餐（同 jm-xmas tree）
+jm-xmas fire       # 壁炉等其他命令请用 jm-xmas
 ```
 
 卸载：

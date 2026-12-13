@@ -48,6 +48,15 @@ npx jm-xmas fire    # ASCII fireplace for iPad, opens in your browser
 npx jm-xmas serve   # the same fireplace at http://localhost:3000/
 ```
 
+Options go after the scene name:
+
+```bash
+npx jm-xmas tree --no-intro    # family dinner, without the pretend install
+npx jm-xmas --safe             # plain color blocks if the picture looks broken
+npx jm-xmas serve --port 4000  # serve on another port
+npx jm-xmas@latest             # if an older cached version keeps running
+```
+
 <p align="center">
   <img src="img/demo/tree.gif" alt="Family dinner by the fireplace" width="49%">
   <img src="img/demo/fire.gif" alt="ASCII fireplace" width="49%">
@@ -59,8 +68,9 @@ Or install it and use the short commands:
 
 ```bash
 npm install -g jm-xmas
-xmas
-xmas-tree
+xmas               # snowy street (same as jm-xmas)
+xmas-tree          # family dinner (same as jm-xmas tree)
+jm-xmas fire       # other commands, such as the fireplace, use jm-xmas
 ```
 
 To remove it:
